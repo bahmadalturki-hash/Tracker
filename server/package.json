@@ -1,0 +1,10 @@
+{
+  "name": "order-tracker-relay",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runs on your own computer: a hidden browser opens the courier's tracking page and Kimi reads it.",
+  "scripts": { "start": "node relay.mjs", "try": "node relay.mjs --try" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "playwright-core": "^1.48.0" }
+}

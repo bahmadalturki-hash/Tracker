@@ -443,7 +443,7 @@
     const r = relay();
     if (!r.url) throw new Error('Live tracking is not connected yet. Open Live tracking settings (the arrows button at the top) to connect it.');
     const u = new URL(r.url.replace(/\/+$/, '') + '/track');
-    u.searchParams.set('number', cleanNum(s.number)); u.searchParams.set('courier', s.courier || '');
+    u.searchParams.set('number', cleanNum(s.number)); u.searchParams.set('courier', s.courier || ''); if (s.courier === 'DPD' && s.country) u.searchParams.set('country', s.country);
     for (let i = 0; i < 4; i++) {
       let res, j;
       try { res = await fetch(u, { headers: { 'x-pass': r.pass || '' }, cache: 'no-store' }); j = await res.json(); }
