@@ -104,7 +104,7 @@
   :focus-visible { outline: 2px solid var(--polish); outline-offset: 2px; }
   [hidden] { display: none !important; }
 
-  .wrap { max-width: 720px; margin: 0 auto; padding: 0 0 120px; }
+  .wrap { max-width: 720px; min-height: 100vh; margin: 0 auto; padding: 0 0 120px; }
 
   header.top {
     position: sticky; top: 0; z-index: 5;
@@ -235,6 +235,40 @@
   #ask p { margin: 0; font-size: 17px; }
   #ask .actions { padding: 0; border: 0; justify-content: flex-end; }
 
+  /* shipments and live tracking */
+  html, body { overscroll-behavior-y: contain; }
+  .btn.small { min-height: 36px; padding: 6px 12px; font-size: 14px; }
+  a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
+  .ship-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; }
+  .ship-head strong { font-family: var(--display); font-size: 19px; font-weight: 600; }
+  .ship-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .live { display: grid; gap: 6px; padding: 12px; border-radius: 10px; background: var(--track); border: 1px solid var(--seam); }
+  .live-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .live-status { font-family: var(--display); font-size: 22px; font-weight: 600; color: var(--polish); }
+  .live-status.good { color: var(--soon); }
+  .live-status.bad { color: var(--danger); }
+  .live-pct { font-family: var(--display); font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .live .gauge { height: 8px; }
+  .live-last { color: var(--ink); }
+  .events { list-style: none; margin: 6px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--seam); display: grid; gap: 12px; }
+  .events li { position: relative; display: grid; gap: 1px; font-size: 14px; }
+  .events li::before { content: ""; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--steel); border: 2px solid var(--gunmetal); }
+  .events li:first-child::before { background: var(--bar-a); }
+  .events b { font-weight: 600; color: var(--ink); }
+  .events span { color: var(--ink-soft); }
+  .busy { opacity: .6; pointer-events: none; }
+  .ptr {
+    position: fixed; left: 50%; top: 0; z-index: 30; transform: translate(-50%, -60px);
+    padding: 8px 16px; border-radius: 20px; font-size: 14px; font-weight: 500; white-space: nowrap;
+    color: var(--on-bar); background: linear-gradient(180deg, var(--bar-a), var(--bar-b)); box-shadow: 0 4px 14px var(--shadow);
+    transition: transform .2s ease-out; pointer-events: none;
+  }
+  .ptr.drag { transition: none; }
+  #live { width: min(440px, calc(100% - 32px)); border-radius: 14px; margin: auto; }
+  #live > div { padding: 20px; display: grid; gap: 14px; }
+  #live h2 { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 600; }
+  #live .actions { padding: 0; border: 0; justify-content: flex-end; }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -243,6 +277,9 @@
   <header class="top">
     <div class="bar-top">
       <h1>Order Tracker</h1>
+      <button class="btn icon" id="liveBtn" type="button" aria-label="Live tracking settings" title="Live tracking settings">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 12a7 7 0 0 1 7-7M19 12a7 7 0 0 1-7 7M12 5l-2.5-2.5M12 5L9.5 7.5M12 19l2.5 2.5M12 19l2.5-2.5"/></svg>
+      </button>
       <div class="themes" role="group" aria-label="Theme">
         <button class="swatch" type="button" data-t="dark" aria-label="Glass gray theme" title="Glass gray"><i></i></button>
         <button class="swatch" type="button" data-t="blue" aria-label="Blue metallic theme" title="Blue metallic"><i></i></button>
@@ -274,29 +311,11 @@
       <label>Order date <input id="fDate" type="date"></label>
     </div>
 
+    <datalist id="countries"><option>United Kingdom<option>Germany<option>France<option>Netherlands<option>Belgium<option>Poland<option>Ireland<option>Austria<option>Switzerland<option>Czechia</datalist>
+    <div id="ships" style="display:grid;gap:14px"></div>
+    <button class="btn" type="button" id="addShip">Add another courier</button>
+
     <div class="group">
-      <div class="pair">
-        <label>Courier
-          <select id="fCourier">
-            <option value="">Not set</option>
-            <option>Aramex</option>
-            <option>DPD</option>
-            <option>Royal Mail</option>
-            <option>USPS</option>
-            <option>Shop and Ship</option>
-            <option>Other</option>
-          </select>
-        </label>
-        <label id="countryWrap" hidden>DPD country
-          <input id="fCountry" list="countries" autocomplete="off" maxlength="40" placeholder="Which country">
-          <datalist id="countries"><option>United Kingdom<option>Germany<option>France<option>Netherlands<option>Belgium<option>Poland<option>Ireland<option>Austria<option>Switzerland<option>Czechia</datalist>
-        </label>
-      </div>
-      <div class="with-btn">
-        <label>Tracking number <input id="fNumber" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60"></label>
-        <button class="btn" type="button" id="copy">Copy</button>
-      </div>
-      <p class="hint" id="trackHint" hidden><a id="trackLink" target="_blank" rel="noopener noreferrer">Open courier tracking page</a></p>
       <label>Percentage <input id="fPct" type="number" inputmode="decimal" min="0" max="100" step="any"></label>
       <span class="gauge" aria-hidden="true"><i id="fBar"></i></span>
       <p class="hint" id="pctHint"></p>
@@ -320,6 +339,21 @@
   </div>
 </dialog>
 
+<dialog id="live" aria-labelledby="liveTitle">
+  <div>
+    <h2 id="liveTitle">Live tracking</h2>
+    <p class="hint">Live tracking reads the courier's latest updates through your own relay. Paste the relay address and passcode you chose when you set it up. Both stay on this device.</p>
+    <label>Relay address <input id="relayUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://tracker-relay.example.workers.dev"></label>
+    <label>Passcode <input id="relayPass" type="password" autocomplete="off"></label>
+    <p class="hint" id="relayMsg" role="status"></p>
+    <div class="actions">
+      <button class="btn" type="button" id="relayClose">Close</button>
+      <button class="btn primary" type="button" id="relaySave">Save and test</button>
+    </div>
+  </div>
+</dialog>
+<div class="ptr" id="ptr" aria-hidden="true"></div>
+
 <dialog id="ask" aria-labelledby="askText">
   <div>
     <p id="askText"></p>
@@ -332,11 +366,13 @@
 
 <script>
 (() => {
-  const KEY = 'ordertracker.entries.v2', THEME_KEY = 'ordertracker.theme', DAY = 864e5;
+  const KEY = 'ordertracker.entries.v2', THEME_KEY = 'ordertracker.theme', RELAY_KEY = 'ordertracker.relay', DAY = 864e5;
   const $ = id => document.getElementById(id);
   const list = $('list'), sheet = $('sheet'), ask = $('ask');
   const f = { name: $('fName'), email: $('fEmail'), note: $('fNote'), eta: $('fEta'), date: $('fDate'),
-              courier: $('fCourier'), country: $('fCountry'), number: $('fNumber'), pct: $('fPct'), status: $('fStatus') };
+              pct: $('fPct'), status: $('fStatus') };
+  const COURIERS = ['Aramex', 'DPD', 'Royal Mail', 'USPS', 'Shop and Ship', 'Other'];
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
   const TABS = [
     { id: 'ongoing', label: 'Ongoing', empty: 'Nothing on the way', hint: 'Orders you mark as ongoing show here, highest percentage first.' },
     { id: 'new', label: 'New orders', empty: 'No new orders', hint: 'Press + to add one.' },
@@ -350,9 +386,18 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch {} }
   };
   const nodes = new Map();
-  let entries = load(), tab = 'ongoing', editingId = null, snapshot = '';
+  let entries = load(), tab = 'ongoing', editingId = null, snapshot = '', draft = [];
 
-  function load() { try { const v = JSON.parse(store.get(KEY)); return Array.isArray(v) ? v : []; } catch { return []; } }
+  function load() {
+    let v; try { v = JSON.parse(store.get(KEY)); } catch {}
+    if (!Array.isArray(v)) return [];
+    // Older orders had one courier and one number; each order now holds a list of shipments.
+    v.forEach(e => {
+      if (!Array.isArray(e.shipments)) e.shipments = e.courier || e.number ? [{ id: uid(), courier: e.courier || '', country: e.country || '', number: e.number || '' }] : [];
+      delete e.courier; delete e.country; delete e.number;
+    });
+    return v;
+  }
   function persist() { store.set(KEY, JSON.stringify(entries)); }
 
   const todayISO = () => new Date().toLocaleDateString('en-CA');
@@ -370,10 +415,76 @@
     if (b <= a) return now >= b ? 100 : 0;
     return clamp((now - a) / (b - a) * 100);
   }
-  // A typed percentage wins; otherwise it follows the dates.
+  /* ---------- live tracking ---------- */
+  const STATUS = {
+    NotFound: 'No updates from the courier yet', InfoReceived: 'Label created', InTransit: 'In transit',
+    OutForDelivery: 'Out for delivery', AvailableForPickup: 'Ready for pickup', Delivered: 'Delivered',
+    DeliveryFailure: 'Delivery attempt failed', Exception: 'Problem with the delivery', Expired: 'Courier stopped updating'
+  };
+  const statusText = l => STATUS[l.status] || l.status || 'In transit';
+  const statusCls = l => l.status === 'Delivered' ? 'good' : ['DeliveryFailure', 'Exception', 'Expired'].includes(l.status) ? 'bad' : '';
+  // How far along the courier says the parcel is.
+  function livePct(l) {
+    if (!l || !l.status || l.status === 'NotFound') return null;
+    if (l.status === 'Delivered') return 100;
+    if (l.status === 'OutForDelivery' || l.status === 'AvailableForPickup') return 90;
+    if (l.status === 'InfoReceived') return 10;
+    const ev = l.events || [], first = ev.length ? Date.parse(ev[ev.length - 1].time) : NaN, eta = Date.parse(l.eta);
+    if (!isNaN(first) && !isNaN(eta) && eta > first) return Math.min(85, Math.max(15, 15 + 70 * (Date.now() - first) / (eta - first)));
+    return Math.min(80, 20 + ev.length * 8);
+  }
+  const liveShip = e => [...(e.shipments || [])].reverse().find(s => livePct(s.live) !== null);
+  const relay = () => { try { return JSON.parse(store.get(RELAY_KEY)) || {}; } catch { return {}; } };
+  const cleanNum = n => (n || '').replace(/\s+/g, '');
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const ago = t => { const m = Math.round((Date.now() - t) / 6e4); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : fmtStamp(t); };
+
+  async function fetchLive(s) {
+    const r = relay();
+    if (!r.url) throw new Error('Live tracking is not connected yet. Open Live tracking settings (the arrows button at the top) to connect it.');
+    const u = new URL(r.url.replace(/\/+$/, '') + '/track');
+    u.searchParams.set('number', cleanNum(s.number)); u.searchParams.set('courier', s.courier || '');
+    for (let i = 0; i < 4; i++) {
+      let res, j;
+      try { res = await fetch(u, { headers: { 'x-pass': r.pass || '' }, cache: 'no-store' }); j = await res.json(); }
+      catch { throw new Error('Could not reach your relay. Check your connection and the relay address.'); }
+      if (res.status === 401) throw new Error('The relay refused the passcode. Check it in Live tracking settings.');
+      if (j.pending) { await sleep(4000); continue; }
+      if (!j.ok) throw new Error(j.error || 'The courier lookup failed. Try again in a minute.');
+      return { status: j.status, events: j.events || [], eta: j.eta || null, carrier: j.carrier || '', fetched: Date.now() };
+    }
+    throw new Error('The courier has not answered yet. This is normal for a number you just added. Refresh again in a minute.');
+  }
+
+  // Refresh every shipment of saved orders. Quiet mode skips ones checked recently and never shows errors.
+  let refreshing = false;
+  async function refreshOrders(orders, quiet, maxAge) {
+    if (refreshing || (quiet && !relay().url)) return;
+    refreshing = true;
+    let fail = '';
+    try {
+      for (const e of orders) for (const s of e.shipments || []) {
+        if (!cleanNum(s.number) || (maxAge && s.live && Date.now() - s.live.fetched < maxAge)) continue;
+        try {
+          const l = await fetchLive(s);
+          s.live = l;
+          if (!e.eta && l.eta && l.status !== 'Delivered') e.eta = new Date(l.eta).toLocaleDateString('en-CA');
+          persist(); render();
+          const d = draft.find(x => x.id === s.id && cleanNum(x.number) === cleanNum(s.number));
+          if (d && sheet.open) { d.live = l; d.err = ''; paintShip(d); refreshSheet(); }
+        } catch (x) { fail = x.message; if (!relay().url) break; }
+      }
+    } finally { refreshing = false; }
+    if (fail && !quiet) throw new Error(fail);
+  }
+  const active = () => entries.filter(e => e.status === 'ongoing' || e.status === 'new');
+
+  // A typed percentage wins; then what the courier reports; otherwise it follows the dates.
   function pctOf(e) {
     if (e.status === 'history') return 100;
     if (e.pctManual !== null && e.pctManual !== '') return clamp(parseFloat(e.pctManual) || 0);
+    const s = liveShip(e);
+    if (s) return livePct(s.live);
     return autoPct(e.date, e.eta) ?? 0;
   }
   function etaInfo(e) {
@@ -387,17 +498,32 @@
   }
   const isSoon = e => { const d = daysLeft(e.eta); return (e.status === 'ongoing' || e.status === 'new') && d !== null && d >= 0 && d <= 2; };
   const inTab = (e, t) => t === 'soon' ? isSoon(e) : e.status === t;
-  const courierName = e => e.courier === 'DPD' && e.country ? `DPD ${e.country}` : e.courier;
+  const shipName = s => s.courier === 'DPD' && s.country ? `DPD ${s.country}` : s.courier;
+  const courierName = e => [...new Set((e.shipments || []).map(shipName).filter(Boolean))].join(' + ');
   const initials = n => (n.trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('') || '?').toUpperCase();
 
-  function trackUrl(courier, number) {
-    const n = encodeURIComponent(number.trim());
+  const DPD = {
+    'united kingdom': 'https://www.dpd.co.uk/apps/tracking/?reference=', 'uk': 'https://www.dpd.co.uk/apps/tracking/?reference=',
+    'ireland': 'https://dpd.ie/tracking?consignmentNumber=',
+    'france': 'https://www.dpd.fr/trace/',
+    'poland': 'https://tracktrace.dpd.com.pl/parcelDetails?typ=1&p1=',
+    'netherlands': 'https://www.dpdgroup.com/nl/mydpd/my-parcels/search?lang=en&parcelNumber=',
+    'belgium': 'https://www.dpdgroup.com/be/mydpd/my-parcels/search?lang=en&parcelNumber=',
+    'switzerland': 'https://www.dpdgroup.com/ch/mydpd/my-parcels/search?lang=en&parcelNumber=',
+    'czechia': 'https://www.dpdgroup.com/cz/mydpd/my-parcels/search?lang=en&parcelNumber=',
+    'austria': 'https://www.mydpd.at/meine-pakete?pknr='
+  };
+  // The courier's own tracking page with the number already filled in. Shop and Ship parcels travel on Aramex numbers.
+  function trackUrl(courier, number, country) {
+    const n = encodeURIComponent(cleanNum(number));
     if (!n) return '';
-    if (courier === 'Aramex') return 'https://www.aramex.com/track/results?ShipmentNumber=' + n;
+    if (courier === 'Aramex' || courier === 'Shop and Ship') return 'https://www.aramex.com/track/results?ShipmentNumber=' + n;
     if (courier === 'Royal Mail') return 'https://www.royalmail.com/track-your-item#/tracking-results/' + n;
     if (courier === 'USPS') return 'https://tools.usps.com/go/TrackConfirmAction?tLabels=' + n;
-    return '';
+    if (courier === 'DPD') return (DPD[(country || '').trim().toLowerCase()] || 'https://tracking.dpd.de/status/en_US/parcel/') + n;
+    return 'https://t.17track.net/en#nums=' + n;
   }
+  const siteName = s => s.courier === 'Shop and Ship' ? 'Aramex' : s.courier === 'DPD' ? shipName(s) : COURIERS.includes(s.courier) && s.courier !== 'Other' ? s.courier : '17TRACK';
 
   function visible() {
     return entries.filter(e => inTab(e, tab)).sort((a, b) =>
@@ -442,7 +568,8 @@
       q('.email').textContent = e.email || 'No email';
       q('.meta strong').textContent = info.text;
       q('.meta strong').className = info.cls;
-      q('.meta span').textContent = ', edited ' + new Date(e.edited).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+      const ls = liveShip(e);
+      q('.meta span').textContent = ls ? ', ' + statusText(ls.live).toLowerCase() : ', edited ' + new Date(e.edited).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
       q('.pct').textContent = fmtPct(p);
       q('.courier').textContent = courierName(e) || '';
       q('.row').setAttribute('aria-label', `${e.name}, ${fmtPct(p)}, ${info.text}. Open order`);
@@ -464,26 +591,127 @@
   /* ---------- sheet ---------- */
   function readForm() {
     return { name: f.name.value.trim(), email: f.email.value.trim(), note: f.note.value, eta: f.eta.value, date: f.date.value,
-             courier: f.courier.value, country: f.courier.value === 'DPD' ? f.country.value.trim() : '',
-             number: f.number.value.trim(), pctManual: f.pct.value === '' ? null : clamp(parseFloat(f.pct.value) || 0), status: f.status.value };
+             shipments: draft.map(s => ({ id: s.id, courier: s.courier, country: s.courier === 'DPD' ? s.country.trim() : '', number: s.number.trim() })),
+             pctManual: f.pct.value === '' ? null : clamp(parseFloat(f.pct.value) || 0), status: f.status.value };
   }
 
   function refreshSheet() {
     const v = readForm(), auto = autoPct(v.date, v.eta);
-    const p = v.pctManual !== null ? v.pctManual : (auto ?? 0);
+    const ls = [...draft].reverse().find(s => livePct(s.live) !== null), lp = ls ? livePct(ls.live) : null;
+    const p = v.pctManual !== null ? v.pctManual : (lp ?? auto ?? 0);
     $('fBar').style.width = p + '%';
-    f.pct.placeholder = auto === null ? '0 to 100' : 'Auto: ' + fmtPct(auto);
+    f.pct.placeholder = lp !== null ? 'Courier: ' + fmtPct(lp) : auto === null ? '0 to 100' : 'Auto: ' + fmtPct(auto);
     const d = daysLeft(v.eta);
     $('pctHint').textContent =
-      v.pctManual !== null ? 'Using the percentage you typed. Clear it to calculate from the dates again.'
+      v.pctManual !== null ? 'Using the percentage you typed. Clear it to follow the courier or the dates again.'
+      : lp !== null ? `${fmtPct(lp)}, from the courier's latest update: ${statusText(ls.live).toLowerCase()}.`
       : auto === null ? 'Set an ETA and the percentage is calculated from the order date.'
       : `${fmtPct(auto)} of the wait is done. ${etaInfo({ eta: v.eta }).text}${d !== null && d >= 0 ? ' (' + fmtDay(v.eta) + ')' : ''}.`;
-    $('countryWrap').hidden = v.courier !== 'DPD';
-    const url = trackUrl(v.courier, v.number);
-    $('trackHint').hidden = !url; if (url) $('trackLink').href = url;
-    $('copy').disabled = !v.number;
   }
   Object.values(f).forEach(el => el.addEventListener('input', refreshSheet));
+
+  /* ---------- shipments in the sheet ---------- */
+  const ships = $('ships');
+  function shipEl(s) {
+    const el = document.createElement('div');
+    el.className = 'group ship'; el.dataset.id = s.id;
+    el.innerHTML =
+      '<div class="ship-head"><strong></strong><button class="btn small danger" type="button" data-a="remove">Remove</button></div>' +
+      '<div class="pair"><label>Courier <select data-k="courier"><option value="">Not set</option>' + COURIERS.map(c => `<option>${c}</option>`).join('') + '</select></label>' +
+      '<label data-w="country" hidden>DPD country <input data-k="country" list="countries" autocomplete="off" maxlength="40" placeholder="Which country"></label></div>' +
+      '<div class="with-btn"><label>Tracking number <input data-k="number" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="60"></label>' +
+      '<button class="btn" type="button" data-a="copy">Copy</button></div>' +
+      '<div class="live" hidden><div class="live-top"><strong class="live-status"></strong><span class="live-pct"></span></div>' +
+      '<span class="gauge" aria-hidden="true"><i></i></span><p class="hint live-last"></p><p class="hint live-when"></p>' +
+      '<div><button class="btn small" type="button" data-a="history" aria-expanded="false"></button></div><ol class="events" hidden></ol></div>' +
+      '<p class="err" role="alert" hidden></p>' +
+      '<div class="ship-actions"><button class="btn" type="button" data-a="refresh">Refresh tracking</button>' +
+      '<a class="btn" data-a="open" target="_blank" rel="noopener noreferrer"></a></div>';
+    el.querySelector('[data-k="courier"]').value = s.courier;
+    el.querySelector('[data-k="country"]').value = s.country;
+    el.querySelector('[data-k="number"]').value = s.number;
+    return el;
+  }
+  function paintShip(s) {
+    const el = ships.querySelector(`[data-id="${s.id}"]`); if (!el) return;
+    const q = x => el.querySelector(x), i = draft.indexOf(s), has = !!cleanNum(s.number), l = s.live;
+    q('.ship-head strong').textContent = draft.length > 1 ? 'Shipment ' + (i + 1) : 'Shipment';
+    q('[data-a="remove"]').hidden = draft.length < 2;
+    q('[data-w="country"]').hidden = s.courier !== 'DPD';
+    q('[data-a="copy"]').disabled = !has;
+    q('.ship-actions').hidden = !has;
+    q('[data-a="open"]').href = trackUrl(s.courier, s.number, s.country) || '#';
+    q('[data-a="open"]').textContent = 'More details on ' + siteName(s);
+    q('[data-a="refresh"]').textContent = s.busy ? 'Checking the courier…' : 'Refresh tracking';
+    q('[data-a="refresh"]').classList.toggle('busy', !!s.busy);
+    q('.err').hidden = !s.err; q('.err').textContent = s.err || '';
+    q('.live').hidden = !l;
+    if (!l) return;
+    const ev = l.events || [], p = livePct(l);
+    q('.live-status').textContent = statusText(l); q('.live-status').className = 'live-status ' + statusCls(l);
+    q('.live-pct').textContent = p === null ? '' : fmtPct(p);
+    q('.gauge i').style.width = (p ?? 0) + '%';
+    q('.live-last').hidden = !ev.length;
+    if (ev.length) q('.live-last').textContent = ev[0].text + (ev[0].place ? ', ' + ev[0].place : '');
+    q('.live-when').textContent = (ev.length ? 'Last update ' + fmtStamp(Date.parse(ev[0].time)) + '. ' : '') + 'Checked ' + ago(l.fetched) + '.' +
+      (l.eta && l.status !== 'Delivered' ? ' Courier expects delivery ' + fmtDay(new Date(l.eta).toLocaleDateString('en-CA')) + '.' : '');
+    const hb = q('[data-a="history"]'), open = hb.getAttribute('aria-expanded') === 'true';
+    hb.parentNode.hidden = ev.length < 2;
+    hb.textContent = open ? 'Hide history' : `Show full history (${ev.length} updates)`;
+    q('.events').hidden = !open || ev.length < 2;
+    q('.events').replaceChildren(...ev.map(x => {
+      const li = document.createElement('li'), b = document.createElement('b'), sp = document.createElement('span');
+      b.textContent = x.text; sp.textContent = [fmtStamp(Date.parse(x.time)), x.place].filter(Boolean).join(', ');
+      li.append(b, sp); return li;
+    }));
+  }
+  function paintShips() { ships.replaceChildren(...draft.map(shipEl)); draft.forEach(paintShip); }
+
+  async function refreshShip(s, quiet) {
+    if (s.busy || !cleanNum(s.number)) return;
+    if (quiet && !relay().url) return;
+    s.busy = true; s.err = ''; paintShip(s);
+    try {
+      const l = await fetchLive(s);
+      s.live = l;
+      // Keep the result even if the sheet is closed without saving.
+      const e = entries.find(x => x.id === editingId), saved = e && (e.shipments || []).find(x => x.id === s.id && cleanNum(x.number) === cleanNum(s.number) && x.courier === s.courier);
+      if (saved) {
+        saved.live = l;
+        if (!e.eta && l.eta && l.status !== 'Delivered') { e.eta = new Date(l.eta).toLocaleDateString('en-CA'); if (!f.eta.value) { f.eta.value = e.eta; snapshot = JSON.stringify(readForm()); } }
+        persist(); render();
+      }
+    } catch (x) { if (!quiet) s.err = x.message; }
+    s.busy = false; paintShip(s); refreshSheet();
+  }
+  const refreshDraft = quiet => Promise.all(draft.map(s => (!quiet || !s.live || Date.now() - s.live.fetched > 6e5) ? refreshShip(s, quiet) : null));
+
+  ships.addEventListener('input', ev => {
+    const el = ev.target.closest('.ship'), s = draft.find(x => x.id === el?.dataset.id), k = ev.target.dataset.k;
+    if (!s || !k) return;
+    s[k] = ev.target.value;
+    if (k !== 'country') { s.live = null; s.err = ''; }
+    paintShip(s); refreshSheet();
+  });
+  ships.addEventListener('click', async ev => {
+    const btn = ev.target.closest('[data-a]'), el = ev.target.closest('.ship'), s = draft.find(x => x.id === el?.dataset.id);
+    if (!btn || !s) return;
+    const a = btn.dataset.a;
+    if (a === 'remove') { draft = draft.filter(x => x !== s); paintShips(); refreshSheet(); }
+    if (a === 'refresh') refreshShip(s, false);
+    if (a === 'history') { btn.setAttribute('aria-expanded', btn.getAttribute('aria-expanded') !== 'true'); paintShip(s); }
+    if (a === 'copy') {
+      try { await navigator.clipboard.writeText(cleanNum(s.number)); btn.textContent = 'Copied'; }
+      catch { el.querySelector('[data-k="number"]').select(); }
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    }
+  });
+  $('addShip').addEventListener('click', () => {
+    const s = { id: uid(), courier: '', country: '', number: '' };
+    draft.push(s); paintShips();
+    ships.lastChild.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    ships.lastChild.querySelector('select').focus({ preventScroll: true });
+  });
 
   function openSheet(id) {
     const e = entries.find(x => x.id === id);
@@ -492,7 +720,9 @@
     $('sheetEdited').textContent = e ? 'Last edited ' + fmtStamp(e.edited) : '';
     f.name.value = e?.name ?? ''; f.email.value = e?.email ?? ''; f.note.value = e?.note ?? '';
     f.eta.value = e?.eta ?? ''; f.date.value = e?.date ?? todayISO();
-    f.courier.value = e?.courier ?? ''; f.country.value = e?.country ?? ''; f.number.value = e?.number ?? '';
+    draft = (e?.shipments ?? []).map(s => ({ ...s }));
+    if (!draft.length) draft = [{ id: uid(), courier: '', country: '', number: '' }];
+    paintShips();
     f.pct.value = e?.pctManual ?? ''; f.status.value = e?.status ?? (tab === 'soon' || tab === 'history' ? 'new' : tab);
     $('err').textContent = '';
     $('del').hidden = $('finish').hidden = !e;
@@ -503,6 +733,7 @@
     sheet.showModal();
     $('form').scrollTop = 0;
     if (!e) f.name.focus();
+    else refreshDraft(true);
   }
 
   function confirmBox(text, yes, no) {
@@ -529,6 +760,8 @@
     let e = entries.find(x => x.id === editingId);
     if (!e) { e = { id: now.toString(36) + Math.random().toString(36).slice(2, 7) }; entries.push(e); }
     if (v.status === 'history' && e.status !== 'history') e.finished = now;
+    // Drop empty shipment blocks and keep what the courier last reported for the ones that stay.
+    v.shipments = v.shipments.filter(s => s.courier || s.number).map(s => { const l = draft.find(x => x.id === s.id)?.live; return l ? { ...s, live: l } : s; });
     Object.assign(e, v, { edited: now });
     persist(); sheet.close();
     if (!inTab(e, tab)) { tab = e.status; nodes.forEach(li => li.remove()); nodes.clear(); }
@@ -557,11 +790,62 @@
     persist(); sheet.close(); render();
   });
 
-  $('copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(f.number.value.trim()); $('copy').textContent = 'Copied'; }
-    catch { f.number.select(); }
-    setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500);
+  /* ---------- live tracking settings ---------- */
+  const liveDlg = $('live');
+  $('liveBtn').addEventListener('click', () => {
+    const r = relay(); $('relayUrl').value = r.url || ''; $('relayPass').value = r.pass || '';
+    $('relayMsg').textContent = r.url ? '' : 'Not connected yet. The setup steps are in RELAY-SETUP.md in this app\'s GitHub repository.';
+    liveDlg.showModal();
   });
+  $('relayClose').addEventListener('click', () => liveDlg.close());
+  liveDlg.addEventListener('click', ev => { if (ev.target === liveDlg) liveDlg.close(); });
+  $('relaySave').addEventListener('click', async () => {
+    const url = $('relayUrl').value.trim().replace(/\/+$/, ''), pass = $('relayPass').value;
+    if (url && !/^https:\/\/\S+$/.test(url)) { $('relayMsg').textContent = 'The address has to start with https://'; return; }
+    store.set(RELAY_KEY, JSON.stringify({ url, pass }));
+    if (!url) { $('relayMsg').textContent = 'Live tracking is off. Courier links still work.'; return; }
+    $('relayMsg').textContent = 'Testing…';
+    try {
+      const res = await fetch(url + '/ping', { headers: { 'x-pass': pass }, cache: 'no-store' });
+      $('relayMsg').textContent = res.ok ? 'Connected. Pull down on the list or press Refresh tracking in an order.'
+        : res.status === 401 ? 'The relay answered but refused the passcode.' : 'The relay answered with an error (' + res.status + ').';
+    } catch { $('relayMsg').textContent = 'Could not reach that address. Check it and try again.'; }
+  });
+
+  /* ---------- pull down to refresh ---------- */
+  const ptr = $('ptr');
+  function pullToRefresh(target, atTop, run) {
+    let y0 = null, pull = 0, busy = false;
+    const show = px => { ptr.style.transform = `translate(-50%, ${px}px)`; };
+    target.addEventListener('touchstart', ev => { y0 = !busy && ev.touches.length === 1 && atTop() ? ev.touches[0].clientY : null; pull = 0; }, { passive: true });
+    target.addEventListener('touchmove', ev => {
+      if (y0 === null) return;
+      pull = (ev.touches[0].clientY - y0) / 2;
+      if (pull <= 0 || !atTop()) { pull = 0; show(-60); return; }
+      if (ev.cancelable) ev.preventDefault();
+      ptr.classList.add('drag');
+      ptr.textContent = pull > 64 ? 'Release to refresh' : 'Pull to refresh';
+      show(Math.min(pull, 90) - 30 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sat')) || 0));
+    }, { passive: false });
+    const end = async () => {
+      ptr.classList.remove('drag');
+      if (y0 === null || pull <= 64) { show(-60); y0 = null; return; }
+      y0 = null; busy = true; ptr.textContent = 'Checking the couriers…'; show(24);
+      try { await run(); ptr.textContent = 'Up to date'; }
+      catch (x) { ptr.textContent = x.message.length > 60 ? 'Could not refresh. Open an order to see why.' : x.message; }
+      await sleep(1400); show(-60); busy = false;
+    };
+    target.addEventListener('touchend', end); target.addEventListener('touchcancel', end);
+  }
+  pullToRefresh(document.querySelector('.wrap'), () => !sheet.open && window.scrollY <= 0, () => refreshOrders(active(), false));
+  pullToRefresh($('form'), () => $('form').scrollTop <= 0, async () => {
+    await refreshDraft(false);
+    const bad = draft.find(s => s.err); if (bad) throw new Error(bad.err);
+  });
+
+  // Check the couriers on opening the app and on coming back to it, at most every 30 minutes per shipment.
+  const autoRefresh = () => { if (document.visibilityState === 'visible') refreshOrders(active(), true, 18e5).catch(() => {}); };
+  document.addEventListener('visibilitychange', autoRefresh);
 
   $('add').addEventListener('click', () => openSheet(null));
 
@@ -577,6 +861,7 @@
   setTheme(store.get(THEME_KEY) || 'dark');
 
   render();
+  autoRefresh();
 })();
 </script>
 </body>
